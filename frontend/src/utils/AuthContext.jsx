@@ -1,24 +1,44 @@
-import { createContext, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { signOut } from "firebase/auth";
+import { auth } from "./firebase";
+import { AuthContext } from "./authContextValue";
 
+const readStoredUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem("userInfo")) || null;
+  } catch {
+    return null;
+  }
+};
 
-export const AuthContext = createContext();
+const AuthProvider = ({ children }) => {
+  const [userInfo, setUserInfoState] = useState(readStoredUser);
 
-const AuthProvider = ({children})=>{
+  const setUserInfo = useCallback((user) => {
+    if (user) localStorage.setItem("userInfo", JSON.stringify(user));
+    else localStorage.removeItem("userInfo");
+    setUserInfoState(user);
+  }, []);
 
-    var login = localStorage.getItem('isLogin');
-    var userInfoData = localStorage.getItem('userInfo');
+  const logout = useCallback(async () => {
+    setUserInfo(null);
+    localStorage.removeItem("isLogin");
+    await signOut(auth).catch(() => {});
+  }, [setUserInfo]);
 
-    const [isLogin, setLogin] = useState(login?login:false);
-    const [userInfo, setUserInfo] = useState(userInfoData?JSON.parse(userInfoData):null);
+  useEffect(() => {
+    const onExpired = () => logout();
+    window.addEventListener("auth:expired", onExpired);
+    return () => window.removeEventListener("auth:expired", onExpired);
+  }, [logout]);
 
-    return(
-        <AuthContext.Provider value={{isLogin, setLogin, userInfo,setUserInfo}}>
-            {children}
+  const isLogin = Boolean(userInfo);
 
-        </AuthContext.Provider>
-
-
-    );
-}
+  return (
+    <AuthContext.Provider value={{ isLogin, userInfo, setUserInfo, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
 
 export default AuthProvider;

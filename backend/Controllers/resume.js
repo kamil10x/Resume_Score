@@ -1,129 +1,140 @@
 const resumeModel = require("../Models/resume");
-const pdfParse = require("pdf-parse");
+// Require the library file directly: pdf-parse's index.js runs a debug test
+// that reads a missing file when loaded in some environments.
+const pdfParse = require("pdf-parse/lib/pdf-parse.js");
 const { CohereClient } = require("cohere-ai");
 
-const cohere = new CohereClient({
-    token: process.env.COHERE_API_KEY,
-});
+const cohere = new CohereClient({ token: process.env.COHERE_API_KEY });
 
-// Add Resume
+const MAX_RESUME_CHARS = 15000;
+const MAX_JD_CHARS = 8000;
+
+const clampScore = (n) => Math.min(100, Math.max(0, Math.round(Number(n) || 0)));
+const cleanList = (arr, max) =>
+  (Array.isArray(arr) ? arr : [])
+    .map((x) => String(x).trim())
+    .filter(Boolean)
+    .slice(0, max);
+
+// Parses the model's JSON answer; falls back to the old "Match Score:" text format.
+const parseAnalysis = (text) => {
+  try {
+    const jsonText = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
+    const data = JSON.parse(jsonText);
+    const summary = String(data.summary || "").trim();
+    const fixes = cleanList(data.fixes, 3);
+    return {
+      score: clampScore(data.score),
+      job_title: String(data.job_title || "").trim().slice(0, 80),
+      summary,
+      matched_keywords: cleanList(data.matched_keywords, 10),
+      missing_keywords: cleanList(data.missing_keywords, 10),
+      fixes,
+      feedback: [summary, ...fixes.map((f, i) => `${i + 1}. ${f}`)].filter(Boolean).join("\n\n"),
+    };
+  } catch {
+    const scoreMatch = text.match(/Match Score:\s*\**\s*(\d{1,3})/i);
+    const feedbackMatch = text.match(/Feedback:\s*\**\s*([\s\S]*)/i);
+    const feedback = (feedbackMatch ? feedbackMatch[1] : text).trim();
+    return {
+      score: clampScore(scoreMatch?.[1]),
+      job_title: "",
+      summary: feedback,
+      matched_keywords: [],
+      missing_keywords: [],
+      fixes: [],
+      feedback,
+    };
+  }
+};
 
 exports.addResume = async (req, res) => {
-    try {
-        const { job_desc, user } = req.body;
+  try {
+    const job_desc = (req.body.job_desc || "").trim();
 
-        if (!req.file) {
-            return res.status(400).json({
-                success: false,
-                message: "Please upload a PDF file.",
-            });
-        }
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: "Please upload a PDF file." });
+    }
+    if (job_desc.length < 30) {
+      return res.status(400).json({ success: false, message: "Please paste the full job description." });
+    }
 
-        // Read PDF directly from memory
-        const pdfData = await pdfParse(req.file.buffer);
+    const pdfData = await pdfParse(req.file.buffer);
+    const resumeText = (pdfData.text || "").trim();
+    if (resumeText.length < 50) {
+      return res.status(422).json({
+        success: false,
+        message: "Couldn't read text from this PDF. Scanned/image PDFs aren't supported — export a text-based PDF.",
+      });
+    }
 
-        const prompt = `
-Analyze the resume against the job description.
+    const prompt = `You are an Applicant Tracking System. Compare the resume with the job description.
 
-Return in the format:
-
-Match Score: (0-100)
-
-Feedback:
-Short feedback in 50-80 words.
+Reply with ONLY a JSON object of this shape:
+{
+  "score": <integer 0-100, how well the resume matches the job>,
+  "job_title": "<the role being hired for, max 6 words>",
+  "summary": "<one or two sentences on the overall fit>",
+  "matched_keywords": ["<skills/tools from the job description that appear in the resume, max 8, short>"],
+  "missing_keywords": ["<important skills/tools from the job description missing from the resume, max 8, short>"],
+  "fixes": ["<3 specific, actionable improvements, one sentence each>"]
+}
 
 Resume:
-${pdfData.text}
+${resumeText.slice(0, MAX_RESUME_CHARS)}
 
 Job Description:
-${job_desc}
+${job_desc.slice(0, MAX_JD_CHARS)}
 `;
 
-        const response = await cohere.chat({
-            model: "command-a-03-2025",
-            message: prompt,
-        });
+    const response = await cohere.chat({
+      model: "command-a-03-2025",
+      message: prompt,
+      temperature: 0.3,
+      responseFormat: { type: "json_object" },
+    });
+    const analysis = parseAnalysis(response.text || "");
 
-        const result = response.text;
+    const newResume = await resumeModel.create({
+      user: req.user._id,
+      resume_name: req.file.originalname,
+      job_desc,
+      ...analysis,
+    });
 
-        const scoreMatch = result.match(/Match Score:\s*(\d+)/i);
-        const score = scoreMatch ? parseInt(scoreMatch[1]) : 0;
-
-        const feedbackMatch = result.match(/Feedback:\s*([\s\S]*)/i);
-        const feedback = feedbackMatch ? feedbackMatch[1].trim() : "";
-
-        const newResume = new resumeModel({
-            user,
-            resume_name: req.file.originalname,
-            job_desc,
-            score,
-            feedback,
-        });
-
-        await newResume.save();
-
-        return res.status(200).json({
-            success: true,
-            message: "Your analysis is ready",
-            data: newResume,
-        });
-
-    } catch (err) {
-        console.error("Resume Analysis Error:", err);
-
-        return res.status(500).json({
-            success: false,
-            message: err.message,
-        });
-    }
+    return res.status(200).json({ success: true, message: "Your analysis is ready", data: newResume });
+  } catch (err) {
+    console.error("Resume analysis error:", err);
+    return res.status(500).json({ success: false, message: "Analysis failed. Please try again." });
+  }
 };
 
-
-// Get User Resume History
 exports.getAllResumesForUser = async (req, res) => {
-    try {
-        const { user } = req.params;
-
-        const resumes = await resumeModel
-            .find({ user })
-            .sort({ createdAt: -1 });
-
-        return res.status(200).json({
-            message: "Your Previous History",
-            resumes,
-        });
-
-    } catch (err) {
-        console.error(err);
-
-        return res.status(500).json({
-            error: "Server error",
-            message: err.message,
-        });
-    }
+  try {
+    const resumes = await resumeModel
+      .find({ user: req.user._id })
+      .select("-job_desc")
+      .sort({ createdAt: -1 })
+      .lean();
+    return res.status(200).json({ success: true, resumes });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ success: false, message: "Could not load history" });
+  }
 };
-
-
-// Admin History
 
 exports.getResumeForAdmin = async (req, res) => {
-    try {
-        const resumes = await resumeModel
-            .find({})
-            .sort({ createdAt: -1 })
-            .populate("user");
-
-        return res.status(200).json({
-            message: "Entire History",
-            resumes,
-        });
-
-    } catch (err) {
-        console.error(err);
-
-        return res.status(500).json({
-            error: "Server error",
-            message: err.message,
-        });
-    }
+  try {
+    const resumes = await resumeModel
+      .find({})
+      .select("-job_desc")
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .populate("user", "name email photoUrl")
+      .lean();
+    return res.status(200).json({ success: true, resumes });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ success: false, message: "Could not load submissions" });
+  }
 };

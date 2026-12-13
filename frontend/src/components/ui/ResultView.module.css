@@ -1,0 +1,71 @@
+.Top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.Heading {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.Heading > p:first-child {
+  font-size: var(--step--1);
+  overflow-wrap: anywhere;
+}
+
+.Title {
+  font-size: var(--step-3);
+  letter-spacing: -0.015em;
+  margin: 4px 0 8px;
+}
+
+.Verdict {
+  color: var(--ink-soft);
+}
+
+.Summary {
+  margin-top: 20px;
+  max-width: 60ch;
+}
+
+.Block {
+  margin-top: 28px;
+}
+
+.Block h3 {
+  font-size: var(--step-0);
+  margin-bottom: 10px;
+}
+
+.Words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  line-height: 1.9;
+}
+
+.Words mark {
+  color: inherit;
+}
+
+.Fixes {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 10px;
+  max-width: 62ch;
+}
+
+.Fixes li::marker {
+  color: var(--red-pen);
+}
+
+.Markdown {
+  margin-top: 20px;
+  max-width: 62ch;
+}

@@ -1,31 +1,43 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
-import SideBar from './components/SideBar/SideBar'
-import {Routes, Route} from 'react-router-dom';
-import Dashboard from './components/DashBoard/Dashboard'
-import History from './components/History/History'
-import Admin from './components/Admin/Admin'
-import Login from './components/Login/Login'
+import { lazy, Suspense, useContext } from "react";
+import { Routes, Route, Navigate } from "react-router-dom";
+import "./App.css";
+import Header from "./components/Header/Header";
+import Login from "./components/Login/Login";
+import ProtectedRoute from "./utils/ProtectedRoute";
+import { AuthContext } from "./utils/authContextValue";
 
-//import { Link } from 'react-router-dom';
+// Code-split the signed-in pages so the sign-in screen loads faster.
+const Dashboard = lazy(() => import("./components/DashBoard/Dashboard"));
+const History = lazy(() => import("./components/History/History"));
+const Admin = lazy(() => import("./components/Admin/Admin"));
 
 function App() {
-  const [count, setCount] = useState(0)
+  const { isLogin } = useContext(AuthContext);
+
+  if (!isLogin) {
+    return (
+      <Routes>
+        <Route path="/" element={<Login />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    );
+  }
 
   return (
-    <div className='App'>
-      <SideBar />
-      <Routes>
-        <Route path = '/' element={<Login/>} />
-        <Route path='/dashboard' element={<Dashboard/>}/>
-        <Route path='/history' element={<History/>}/>
-        <Route path='/admin' element={<Admin/>} />
-      </Routes>
-    </div>
-  )
+    <>
+      <Header />
+      <main className="AppMain">
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route path="/history" element={<ProtectedRoute><History /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute adminOnly><Admin /></ProtectedRoute>} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </Suspense>
+      </main>
+    </>
+  );
 }
 
-export default App
+export default App;

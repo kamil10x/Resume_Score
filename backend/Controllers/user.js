@@ -1,74 +1,31 @@
-const userModel = require('../Models/user');
-exports.register = async (req, res) => {
-    try {
-        const { name, email, photoUrl } = req.body;
+const userModel = require("../Models/user");
 
-        let user = await userModel.findOne({ email });
-
-        if (!user) {
-            user = new userModel({
-                name,
-                email,
-                photoUrl
-            });
-
-            await user.save();
-        } else {
-            user.name = name;
-            user.photoUrl = photoUrl; // Update profile image every login
-            await user.save();
-        }
-
-        return res.status(200).json({
-            message: "Login Successful",
-            user
-        });
-
-    } catch (err) {
-        console.log(err);
-        return res.status(500).json({
-            error: "Server error",
-            message: err.message
-        });
+// Called after Google sign-in. Identity comes from the verified Firebase token,
+// never from the request body, so nobody can log in as someone else.
+// A single upsert = one DB round trip (was findOne + save = two).
+exports.login = async (req, res) => {
+  try {
+    const { email, name, picture } = req.firebaseUser;
+    if (!email) {
+      return res.status(400).json({ success: false, message: "Google account has no email" });
     }
+
+    const user = await userModel
+      .findOneAndUpdate(
+        { email: email.toLowerCase() },
+        {
+          $set: { name: name || email.split("@")[0], photoUrl: picture },
+          $setOnInsert: { role: "user" },
+        },
+        { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+      )
+      .lean();
+
+    return res.status(200).json({ success: true, message: "Login successful", user });
+  } catch (err) {
+    console.error("Login error:", err);
+    return res.status(500).json({ success: false, message: "Could not log in. Please try again." });
+  }
 };
 
-/*
-exports.register = async (req, res) => {
-    try {
-        const { name, email, photoUrl } = req.body;
-
-        console.log("BODY:", req.body);
-
-        const userExist = await userModel.findOne({ email });
-
-        if (!userExist) {
-            let newUser = new userModel({
-                name,
-                email,
-                photoUrl
-            });
-
-            await newUser.save();
-
-            return res.status(200).json({
-                message: "User registered successfully",
-                user: newUser
-            });
-        }
-
-        return res.status(200).json({
-            message: "Welcome Back",
-            user: userExist
-        });
-
-    } catch (err) {
-        console.log("REGISTER ERROR:");
-        console.log(err);
-
-        return res.status(500).json({
-            error: "Server error",
-            message: err.message
-        });
-    }
-};*/
+exports.me = (req, res) => res.status(200).json({ success: true, user: req.user });
