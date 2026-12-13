@@ -1,167 +1,165 @@
-import React, { useContext } from "react";
+import { useRef, useState } from "react";
 import styles from "./Dashboard.module.css";
-{
-  /*
-import NotificationsIcon from '@mui/icons-material/Notifications';
-import DescriptionIcon from '@mui/icons-material/Description';
-import AttachFileIcon from '@mui/icons-material/AttachFile';*/
-}
-import ShowChartIcon from '@mui/icons-material/ShowChart';
+import axios, { getErrorMessage } from "../../utils/axios";
+import { CloseIcon, FileIcon, UploadIcon } from "../ui/Icons";
+import ResultView from "../ui/ResultView";
 
-import Skeleton from "@mui/material/Skeleton";
-import WithAuthHOC from "../../utils/HOC/withAuthHOC";
-import { useState } from "react";
-import axios from "../../utils/axios";
-import { AuthContext } from "../../utils/AuthContext";
+const MAX_SIZE_MB = 5;
+
+const formatSize = (bytes) =>
+  bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
 
 const Dashboard = () => {
-  const [uploaFileText, setUploadFileText] = useState("Upload your resume");
-
-  const [loading, setLoading] = useState(false);
-  const [resumefile, setResumeFile] = useState(null);
+  const inputRef = useRef(null);
+  const [file, setFile] = useState(null);
   const [jobDesc, setJobDesc] = useState("");
-
+  const [dragging, setDragging] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
 
-  const { userInfo } = useContext(AuthContext);
-
-  console.log("userInfo:", userInfo);
-
-  const handleOnChangeFile = (e) => {
-    setResumeFile(e.target.files[0]);
-    setUploadFileText(e.target.files[0].name);
+  const pickFile = (picked) => {
+    setError("");
+    if (!picked) return;
+    if (picked.type !== "application/pdf") {
+      setError("That file isn't a PDF. Save your resume as a PDF and try again.");
+      return;
+    }
+    if (picked.size > MAX_SIZE_MB * 1024 * 1024) {
+      setError(`That PDF is over ${MAX_SIZE_MB} MB. Export a smaller copy and try again.`);
+      return;
+    }
+    setFile(picked);
   };
 
-  const handleUpload = async () => {
-    setResult(null);
+  const onDrop = (e) => {
+    e.preventDefault();
+    setDragging(false);
+    pickFile(e.dataTransfer.files?.[0]);
+  };
 
-    if (!jobDesc || !resumefile) {
-      alert("Please fill job Description and Upload your resume!");
+  const clearFile = () => {
+    setFile(null);
+    if (inputRef.current) inputRef.current.value = "";
+  };
+
+  const handleCheck = async () => {
+    if (loading) return;
+    setError("");
+    if (!file) {
+      setError("Add your resume first.");
+      return;
+    }
+    if (jobDesc.trim().length < 30) {
+      setError("Paste the whole job post, including the requirements.");
       return;
     }
 
     const formData = new FormData();
-    formData.append("resume", resumefile);
+    formData.append("resume", file);
     formData.append("job_desc", jobDesc);
-    if (!userInfo?._id) {
-      alert("User information is still loading");
-      return;
-    }
 
-    formData.append("user", userInfo._id);
+    setResult(null);
     setLoading(true);
     try {
-      const result = await axios.post("/api/resume/addResume", formData);
-      setResult(result.data.data);
+      const { data } = await axios.post("/api/resume/addResume", formData);
+      setResult(data.data);
     } catch (err) {
-      console.log("Error Occurred", err);
+      console.error(err);
+      setError(getErrorMessage(err, "The check didn't finish. Try again."));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className={styles.Dashboard}>
-      <div className={styles.DashboardLeft}>
-        <div className={styles.DashboardHeader}>
-          <div className={styles.DashboardHeaderTitle1}>
-            Smart Resume Screening
-          </div>
-          <div className={styles.DashboardHeaderTitle2}>Resume Match Score</div>
-        </div>
+    <div className={styles.Layout}>
+      <section className={styles.Form} aria-labelledby="check-title">
+        <h1 id="check-title" className={styles.Title}>
+          Check a resume
+        </h1>
+        <p className={`muted ${styles.Intro}`}>Add your resume and the job post you're applying to.</p>
 
-        <div className={styles.InstructionBox}>
-          <div>🔔 Important Instructions:</div>
-          <div className={styles.Instructions}>
-            <div>
-              📝 Please paste the complete job description in the "Job
-              Description" field before submitting
+        <h2 className={styles.Label}>Your resume</h2>
+        {file ? (
+          <div className={styles.File}>
+            <FileIcon width={22} height={22} />
+            <div className={styles.FileText}>
+              <span className={styles.FileName}>{file.name}</span>
+              <span className="muted">{formatSize(file.size)}</span>
             </div>
-            <div>📎 Only PDF format(.pdf) resumes are accepted</div>
+            <button type="button" className={styles.Remove} onClick={clearFile}>
+              <CloseIcon width={16} height={16} />
+              Remove
+            </button>
           </div>
-        </div>
-
-        <div className={styles.uploadResume}>
-          <div className={styles.resumeBlock}>{uploaFileText}</div>
-
-          <div className={styles.DashboardinputField}>
-            <label htmlFor="inputfield" className={styles.inputBtn}>
-              Upload Resume
-            </label>
-            <input
-              type="file"
-              accept=".pdf"
-              id="inputfield"
-              onChange={handleOnChangeFile}
-            />
-          </div>
-        </div>
-
-        <div className={styles.jobDesc}>
-          <textarea
-            value={jobDesc}
-            onChange={(e) => {
-              setJobDesc(e.target.value);
+        ) : (
+          <label
+            className={`${styles.Drop} ${dragging ? styles.Dragging : ""}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
             }}
-            className={styles.textArea}
-            placeholder="Paste your job Description"
-            rows={10}
-            cols={50}
-          />
-
-          <div className={styles.analyzeBtn} onClick={handleUpload}>
-            Analyze
-          </div>
-        </div>
-      </div>
-
-      <div className={styles.DashboardRight}>
-        <div className={styles.DashboardTopCard}>
-          <div>Analyze with AI</div>
-          {/*<img className={styles.profileImg} src={userInfo?.photoUrl} />*/}
-          <img
-              className={styles.profileImg}
-              src={userInfo?.photoUrl}
-              alt={userInfo?.name}
-              referrerPolicy="no-referrer"
-          />
-          <div className={styles.topCardBottomContent}>{userInfo?.name}</div>
-        </div>
-
-        {result && (
-          <div className={styles.ResultCard}>
-            <div>Result</div>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <h1>{result?.score}%</h1>
-              <ShowChartIcon sx={{ marginLeft: 2 }} />
-            </div>
-            <div className={styles.feedBack}>
-              <h2>Feedback</h2>
-              <p>
-                {result?.feedback}
-              </p>
-            </div>
-          </div>
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+          >
+            <input
+              ref={inputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              className="visually-hidden"
+              onChange={(e) => pickFile(e.target.files?.[0])}
+            />
+            <UploadIcon width={22} height={22} />
+            <span>
+              Drop your PDF here or <u>browse files</u>
+            </span>
+            <span className={`muted ${styles.Hint}`}>PDF, up to {MAX_SIZE_MB} MB</span>
+          </label>
         )}
 
+        <label className={styles.Label} htmlFor="jobDesc">
+          The job post
+        </label>
+        <textarea
+          id="jobDesc"
+          className={styles.TextArea}
+          value={jobDesc}
+          onChange={(e) => setJobDesc(e.target.value)}
+          placeholder="Paste the full post: responsibilities, requirements, and nice-to-haves."
+          rows={10}
+        />
+
+        <button type="button" className={`btn ${styles.Submit}`} onClick={handleCheck} disabled={loading}>
+          {loading ? "Checking…" : "Check my resume"}
+        </button>
+        {error && (
+          <p className={`error ${styles.Error}`} role="alert">
+            {error}
+          </p>
+        )}
+      </section>
+
+      <section className={`sheet ${styles.Result}`} aria-live="polite" aria-busy={loading}>
         {loading && (
-          <Skeleton
-            variant="rectangular"
-            sx={{ borderRadius: "20px" }}
-            width={245}
-            height={280}
-          />
+          <div className={styles.Placeholder}>
+            <div className={styles.Progress} aria-hidden="true">
+              <i />
+            </div>
+            <p>Reading your resume and comparing it with the job post. This usually takes 10 to 20 seconds.</p>
+          </div>
         )}
-      </div>
+        {!loading && result && <ResultView result={result} />}
+        {!loading && !result && (
+          <div className={styles.Placeholder}>
+            <p className="muted">
+              Your score, the skills you're missing, and three suggested changes will show here.
+            </p>
+          </div>
+        )}
+      </section>
     </div>
   );
 };
 
-export default WithAuthHOC(Dashboard);
+export default Dashboard;

@@ -1,35 +1,98 @@
-.History{
-    flex: 0.8;
-    height: 100vh;
-    overflow: auto;
-    padding: 50px;
-    background-color: whitesmoke;
-    box-sizing: border-box;
+.Title {
+  font-size: var(--step-4);
+  letter-spacing: -0.02em;
 }
 
-.HistoryCardBlock{
-    width: 100%;
-    display: grid;
-    gap: 20px;
-    grid-template-columns: 1fr 1fr 1fr 1fr;
+.Status,
+.Summary {
+  margin-top: 10px;
 }
 
-.HistoryCard{
-    width: 100%;
-    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
-    border-radius: 15px;
-    padding: 20px;
-    box-sizing: border-box;
+.Empty {
+  margin-top: 24px;
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+  max-width: 48ch;
 }
 
-.cardPercentage{
-    text-align: center;
-    font-size: 20px;
+.Chart {
+  margin: 28px 0 0;
+  padding: 20px 0 8px;
+  border-top: 1px solid var(--rule);
 }
 
-@media screen and (max-width: 780px) {
-    .HistoryCardBlock{
-        grid-template-columns: 1fr;
-    }
+.Chart figcaption {
+  font-size: var(--step--1);
+  margin-top: 6px;
 }
 
+.Table {
+  width: 100%;
+  margin-top: 28px;
+  border-collapse: collapse;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+
+.Table th {
+  text-align: left;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink-soft);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.Table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: middle;
+}
+
+.Table tr:last-child td {
+  border-bottom: 0;
+}
+
+.Num {
+  text-align: right;
+  width: 90px;
+}
+
+.Score {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.RowLink {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+}
+
+.RowLink:hover {
+  text-decoration-color: var(--ink);
+}
+
+@media (max-width: 700px) {
+  .Title {
+    font-size: var(--step-3);
+  }
+
+  .Table th:nth-child(3),
+  .Table td:nth-child(3) {
+    display: none;
+  }
+
+  .Table th,
+  .Table td {
+    padding: 12px 10px;
+  }
+}
