@@ -6,7 +6,7 @@ import Wordmark from "../ui/Wordmark";
 
 const Header = () => {
   const navigate = useNavigate();
-  const { userInfo, logout } = useContext(AuthContext);
+  const { userInfo, isAdmin, logout } = useContext(AuthContext);
 
   const handleLogout = async () => {
     await logout();
@@ -29,7 +29,7 @@ const Header = () => {
           <NavLink to="/history" className={linkClass}>
             History
           </NavLink>
-          {userInfo?.role === "admin" && (
+          {isAdmin && (
             <NavLink to="/admin" className={linkClass}>
               Admin
             </NavLink>

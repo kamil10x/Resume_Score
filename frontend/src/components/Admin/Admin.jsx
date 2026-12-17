@@ -33,7 +33,7 @@ const Admin = () => {
   }, [data, query]);
 
   const users = new Set(data.map((r) => r.user?._id)).size;
-  const avg = data.length ? Math.round(data.reduce((s, r) => s + (r.score || 0), 0) / data.length) : 0;
+  const avg = data.length ? Math.round(data.reduce((s, r) => s + (Number(r.score) || 0), 0) / data.length) : 0;
 
   return (
     <div>

@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import styles from "./Dashboard.module.css";
 import axios, { getErrorMessage } from "../../utils/axios";
 import { CloseIcon, FileIcon, UploadIcon } from "../ui/Icons";
 import ResultView from "../ui/ResultView";
+import { DraftContext } from "../../utils/draftContextValue";
 
 const MAX_SIZE_MB = 5;
 
@@ -11,12 +12,10 @@ const formatSize = (bytes) =>
 
 const Dashboard = () => {
   const inputRef = useRef(null);
-  const [file, setFile] = useState(null);
-  const [jobDesc, setJobDesc] = useState("");
   const [dragging, setDragging] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState("");
+  // Kept in DraftContext so it survives page switches and reloads.
+  const { file, setFile, fileLoaded, jobDesc, setJobDesc, result, setResult, loading, setLoading, error, setError } =
+    useContext(DraftContext);
 
   const pickFile = (picked) => {
     setError("");
@@ -81,7 +80,11 @@ const Dashboard = () => {
         <p className={`muted ${styles.Intro}`}>Add your resume and the job post you're applying to.</p>
 
         <h2 className={styles.Label}>Your resume</h2>
-        {file ? (
+        {!fileLoaded ? (
+          <div className={styles.File} aria-busy="true">
+            <span className="muted">Loading your saved resume…</span>
+          </div>
+        ) : file ? (
           <div className={styles.File}>
             <FileIcon width={22} height={22} />
             <div className={styles.FileText}>

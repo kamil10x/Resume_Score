@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// This app keeps no data in Firestore (users and resumes live in MongoDB,
+// protected by the backend). Deny everything so that if Firestore is ever
+// switched on, nobody can read or write it with the public web API key.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
