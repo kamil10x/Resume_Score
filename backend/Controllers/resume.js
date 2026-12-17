@@ -17,6 +17,9 @@ const cleanList = (arr, max) =>
     .slice(0, max);
 
 // Parses the model's JSON answer; falls back to the old "Match Score:" text format.
+// Older records stored the score as text ("78"); always send a number.
+const withNumericScore = (rows) => rows.map((r) => ({ ...r, score: clampScore(r.score) }));
+
 const parseAnalysis = (text) => {
   try {
     const jsonText = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
@@ -59,7 +62,15 @@ exports.addResume = async (req, res) => {
       return res.status(400).json({ success: false, message: "Please paste the full job description." });
     }
 
-    const pdfData = await pdfParse(req.file.buffer);
+    let pdfData;
+    try {
+      pdfData = await pdfParse(req.file.buffer);
+    } catch {
+      return res.status(422).json({
+        success: false,
+        message: "This PDF couldn't be opened. It may be damaged or password-protected. Export it again and retry.",
+      });
+    }
     const resumeText = (pdfData.text || "").trim();
     if (resumeText.length < 50) {
       return res.status(422).json({
@@ -116,7 +127,7 @@ exports.getAllResumesForUser = async (req, res) => {
       .select("-job_desc")
       .sort({ createdAt: -1 })
       .lean();
-    return res.status(200).json({ success: true, resumes });
+    return res.status(200).json({ success: true, resumes: withNumericScore(resumes) });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ success: false, message: "Could not load history" });
@@ -132,7 +143,7 @@ exports.getResumeForAdmin = async (req, res) => {
       .limit(200)
       .populate("user", "name email photoUrl")
       .lean();
-    return res.status(200).json({ success: true, resumes });
+    return res.status(200).json({ success: true, resumes: withNumericScore(resumes) });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ success: false, message: "Could not load submissions" });
