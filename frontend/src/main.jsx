@@ -4,16 +4,22 @@ import { BrowserRouter } from "react-router-dom";
 import "./index.css";
 import App from "./App.jsx";
 import AuthProvider from "./utils/AuthContext.jsx";
+import DraftProvider from "./utils/DraftContext.jsx";
+import ErrorBoundary from "./components/ui/ErrorBoundary.jsx";
 import { warmUpServer } from "./utils/axios";
 
 warmUpServer();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <DraftProvider>
+            <App />
+          </DraftProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   </StrictMode>
 );

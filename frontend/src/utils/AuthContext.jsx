@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { signOut } from "firebase/auth";
 import { auth } from "./firebase";
 import { AuthContext } from "./authContextValue";
+import { clearDraft } from "./draftStore";
 
 const readStoredUser = () => {
   try {
@@ -21,6 +22,7 @@ const AuthProvider = ({ children }) => {
   }, []);
 
   const logout = useCallback(async () => {
+    clearDraft();
     setUserInfo(null);
     localStorage.removeItem("isLogin");
     await signOut(auth).catch(() => {});
